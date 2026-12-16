@@ -1,14 +1,20 @@
 # Score + SFX for Zombie EP.1 (90 s)
 import numpy as np, wave
-SR=44100; D=90; N=SR*D; out=np.zeros(N); rng=np.random.default_rng(5)
+import json, os
+SR=44100
+# optional time-warp (story time -> video time) so music/SFX follow the stretched edit
+W=json.load(open('warp.json')) if os.path.exists('warp.json') else {'knots':[[0,0],[90,90]],'vdur':90}
+_K=np.array(W['knots'],float)
+def S2V(s): return float(np.interp(s,_K[:,0],_K[:,1],right=_K[-1,1]+(s-_K[-1,0])))
+D=W['vdur']; N=int(SR*D); out=np.zeros(N); rng=np.random.default_rng(5)
 def nf(m): return 440*2**((m-69)/12)
 def add(sig,at,gain=1):
-    i=int(at*SR); j=min(N,i+len(sig))
+    i=int(S2V(at)*SR); j=min(N,i+len(sig))
     if j>i: out[i:j]+=sig[:j-i]*gain
 def env(n,a=.5,r=.5):
     tt=np.arange(n)/SR; d=n/SR; return np.minimum(1,tt/a)*np.minimum(1,(d-tt)/r)
 def drone(a,b,notes,vol=.07):
-    n=int((b-a)*SR); tt=np.arange(n)/SR
+    n=int((S2V(b)-S2V(a))*SR); tt=np.arange(n)/SR
     s=sum(np.sin(2*np.pi*nf(m)*tt+np.sin(2*np.pi*.2*tt)) for m in notes); add(s*env(n,1,1)*vol,a)
 def heart(a,b,bpm=70):
     hb=np.arange(int(.2*SR))/SR; h=np.sin(2*np.pi*48*hb)*np.exp(-hb*20)*.35; t=a
