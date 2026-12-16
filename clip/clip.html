@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>คลิปโปรโมต · ตัววิเคราะห์กราฟหุ้น</title>
+<style>
+  /* ---------- ฟอนต์ (เก็บไว้ในโฟลเดอร์ fonts/ ไม่ต้องต่อเน็ต) ---------- */
+  @font-face{font-family:Kanit;font-weight:500;src:url(fonts/kanit-thai-500-normal.woff2) format('woff2');unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC;}
+  @font-face{font-family:Kanit;font-weight:500;src:url(fonts/kanit-latin-500-normal.woff2) format('woff2');}
+  @font-face{font-family:Kanit;font-weight:700;src:url(fonts/kanit-thai-700-normal.woff2) format('woff2');unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC;}
+  @font-face{font-family:Kanit;font-weight:700;src:url(fonts/kanit-latin-700-normal.woff2) format('woff2');}
+  @font-face{font-family:Kanit;font-weight:800;src:url(fonts/kanit-thai-800-normal.woff2) format('woff2');unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC;}
+  @font-face{font-family:Kanit;font-weight:800;src:url(fonts/kanit-latin-800-normal.woff2) format('woff2');}
+
+  /* ---------- สีหลักของคลิป: แก้ตรงนี้ที่เดียว ---------- */
+  :root{
+    --bg:#4ea6ea;      /* พื้นหลังฟ้า */
+    --dot:#6bb6f0;     /* ลายจุด */
+    --ink:#141414;     /* เส้นขอบ/ตัวอักษร */
+    --paper:#ffffff;
+    --yellow:#ffd23f;
+    --red:#e5322d;
+    --green:#1fae55;
+    --grey:#c9c9c9;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:#1d2330;font-family:Kanit,sans-serif;color:var(--ink);overflow:hidden;}
+
+  /* เวที 1080x1350 (4:5 แบบ Reels/Feed) */
+  #stage{
+    position:absolute;left:0;top:0;width:1080px;height:1350px;overflow:hidden;
+    background:radial-gradient(var(--dot) 3px, transparent 3.5px) 0 0/36px 36px, var(--bg);
+    transform-origin:0 0;
+  }
+  .scene{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:40px 60px 60px;gap:40px;}
+  .scene.top{justify-content:flex-start;padding-top:70px;}
+
+  /* ---------- ชิ้นส่วนสไตล์สติกเกอร์ ---------- */
+  .card{background:var(--paper);border:6px solid var(--ink);border-radius:24px;box-shadow:10px 10px 0 var(--ink);}
+  .title{padding:14px 34px;text-align:center;font-weight:800;font-size:58px;line-height:1.2;}
+  .title.sm{font-size:46px;}
+  .title .red{color:var(--red);}
+  .title .hl{color:var(--red);}
+  .sub{font-size:30px;font-weight:500;}
+
+  /* กราฟฉากแรก */
+  .chartcard{width:960px;padding:22px 26px 18px;position:relative;}
+  .chartcard .head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:34px;margin-bottom:6px;}
+  .ticker{background:var(--ink);color:#fff;border-radius:12px;padding:2px 18px;}
+  .chg{color:var(--green);}
+  .legend{font-size:24px;font-weight:500;color:#555;display:flex;gap:26px;margin-top:4px;}
+  .legend i{display:inline-block;width:30px;height:8px;border-radius:4px;vertical-align:middle;margin-right:8px;}
+  .tag{position:absolute;right:40px;top:150px;background:var(--yellow);border:5px solid var(--ink);border-radius:16px;
+       box-shadow:6px 6px 0 var(--ink);font-weight:800;font-size:34px;padding:6px 20px;transform-origin:center;}
+  .brandbar{width:960px;display:flex;align-items:center;gap:18px;padding:16px 24px;font-size:30px;font-weight:700;}
+  .brandbar .logo{width:58px;height:58px;border-radius:14px;background:var(--ink);display:grid;place-items:center;}
+  .brandbar small{display:block;font-size:22px;font-weight:500;color:#666;}
+
+  /* กริดฟีเจอร์ */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:34px;width:960px;}
+  .feat{padding:22px;height:330px;display:flex;flex-direction:column;gap:12px;}
+  .feat .pic{flex:1;border:4px solid var(--ink);border-radius:14px;background:#f3f6fa;display:grid;place-items:center;overflow:hidden;}
+  .feat .cap{font-size:32px;font-weight:700;text-align:center;}
+
+  /* รายการทีละขั้น */
+  .steps{width:900px;padding:26px;display:flex;flex-direction:column;gap:20px;}
+  .steps .badge{align-self:flex-start;font-weight:800;font-size:40px;background:var(--yellow);border:5px solid var(--ink);border-radius:14px;padding:0 18px;}
+  .row{display:flex;align-items:center;gap:20px;border:5px solid var(--grey);border-radius:16px;padding:16px 20px;
+       font-size:40px;font-weight:700;color:#9a9a9a;background:#f4f4f4;transition:none;}
+  .row .n{width:56px;height:56px;border-radius:50%;background:#bdbdbd;color:#fff;display:grid;place-items:center;font-size:32px;flex:none;}
+  .row .ok{margin-left:auto;background:var(--green);color:#fff;border-radius:12px;padding:2px 18px;font-size:30px;opacity:0;}
+  .row.on{border-color:var(--ink);background:var(--yellow);color:var(--ink);}
+  .row.on .n{background:var(--ink);}
+
+  /* สกอร์ */
+  .scores{width:900px;padding:30px 34px;display:flex;flex-direction:column;gap:26px;}
+  .score{display:flex;align-items:center;gap:24px;font-size:38px;font-weight:700;}
+  .score .lbl{width:330px;}
+  .bar{flex:1;height:44px;border:5px solid var(--ink);border-radius:22px;background:#eee;overflow:hidden;}
+  .bar b{display:block;height:100%;width:100%;transform-origin:left;}
+  .score .num{width:120px;text-align:right;font-size:46px;font-weight:800;}
+  .verdict{width:900px;padding:22px;text-align:center;background:var(--yellow);}
+  .verdict .k{font-size:30px;font-weight:500;}
+  .verdict .v{font-size:56px;font-weight:800;}
+  .note{font-size:24px;font-weight:500;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);}
+
+  /* ปิดท้าย */
+  .got{width:900px;padding:28px 34px;display:flex;flex-direction:column;gap:18px;font-size:40px;font-weight:700;}
+  .got div{display:flex;align-items:center;gap:18px;}
+  .tick{width:52px;height:52px;border-radius:50%;background:var(--green);display:grid;place-items:center;flex:none;}
+  .floor{position:absolute;left:0;right:0;bottom:0;height:300px;background:#d9b98a;border-top:6px solid var(--ink);}
+  .cta{position:absolute;left:50%;bottom:150px;margin-left:-330px;width:660px;text-align:center;font-size:50px;font-weight:800;
+       background:var(--yellow);border:6px solid var(--ink);border-radius:60px;box-shadow:8px 8px 0 var(--ink);padding:14px 0;}
+  .arrow{position:absolute;left:50%;bottom:40px;margin-left:-40px;}
+
+  /* แถบควบคุมตอนพรีวิว (ไม่ติดไปในวิดีโอ) */
+  #ctl{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;align-items:center;padding:10px 16px;background:#0008;color:#fff;font:14px monospace;}
+  #ctl input{flex:1;}
+  body.render #ctl{display:none;}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- ===================== ฉาก 1 : ฮุก (0–5 วิ) ===================== -->
+  <section class="scene" data-start="0" data-end="5">
+    <div class="card title" data-a="pop" data-t="0.1">
+      ไม่ต้องนั่งจ้องกราฟเองทั้งวัน<br><span class="red">ให้เว็บนี้อ่านกราฟให้</span>
+    </div>
+    <div class="card chartcard" data-a="up" data-t="0.5">
+      <div class="head"><span class="ticker">SPCX</span><span class="chg">▲ กลับตัวขึ้น</span></div>
+      <div data-a="wipe" data-t="0.9" data-d="2.2"><svg id="candles" width="900" height="470" viewBox="0 0 900 470"></svg></div>
+      <div class="legend"><span><i style="background:#f5a300"></i>EMA</span><span><i style="background:var(--green)"></i>แท่งขึ้น</span><span><i style="background:var(--red)"></i>แท่งลง</span></div>
+      <div class="tag" data-a="pop" data-t="3.1">สัญญาณกลับตัว ↑</div>
+    </div>
+    <div class="card brandbar" data-a="up" data-t="1.2">
+      <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36"><path d="M3 28 L13 17 L20 23 L33 8" stroke="#ffd23f" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div>ตัววิเคราะห์กราฟหุ้น<small>Technical Read · US Equities</small></div>
+    </div>
+  </section>
+
+  <!-- ===================== ฉาก 2 : ฟีเจอร์ (5–11 วิ) ===================== -->
+  <section class="scene" data-start="5" data-end="11">
+    <div class="card title sm" data-a="pop" data-t="0.1">ใส่ชื่อหุ้น กดปุ่มเดียว<br><span class="red">ได้ครบทั้ง 4 อย่าง</span></div>
+    <div class="grid">
+      <div class="card feat" data-a="pop" data-t="0.6">
+        <div class="pic"><svg width="300" height="170" viewBox="0 0 300 170"><polyline points="10,140 60,110 100,125 150,70 200,85 290,25" fill="none" stroke="#1fae55" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><polyline points="10,145 80,125 150,100 220,75 290,55" fill="none" stroke="#f5a300" stroke-width="6" stroke-dasharray="14 10"/></svg></div>
+        <div class="cap">กราฟราคา + EMA</div>
+      </div>
+      <div class="card feat" data-a="pop" data-t="1.1">
+        <div class="pic"><svg width="300" height="170" viewBox="0 0 300 170"><g stroke="#141414" stroke-width="4"><line x1="60" y1="20" x2="60" y2="150"/><rect x="38" y="45" width="44" height="80" fill="#e5322d"/><line x1="150" y1="35" x2="150" y2="160"/><rect x="128" y="70" width="44" height="70" fill="#e5322d"/><line x1="240" y1="10" x2="240" y2="150"/><rect x="218" y="25" width="44" height="105" fill="#1fae55"/></g></svg></div>
+        <div class="cap">หารูปแบบแท่งเทียน</div>
+      </div>
+      <div class="card feat" data-a="pop" data-t="1.6">
+        <div class="pic"><svg width="300" height="170" viewBox="0 0 300 170"><rect x="80" y="10" width="140" height="150" rx="10" fill="#fff" stroke="#141414" stroke-width="5"/><g stroke="#141414" stroke-width="5" stroke-linecap="round"><line x1="100" y1="45" x2="200" y2="45"/><line x1="100" y1="80" x2="200" y2="80"/><line x1="100" y1="115" x2="170" y2="115"/></g><circle cx="215" cy="125" r="32" fill="#1fae55" stroke="#141414" stroke-width="5"/><path d="M200 125 l10 10 l18 -20" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/></svg></div>
+        <div class="cap">คะแนน VI จากงบการเงิน</div>
+      </div>
+      <div class="card feat" data-a="pop" data-t="2.1">
+        <div class="pic"><svg width="300" height="170" viewBox="0 0 300 170"><rect x="70" y="25" width="160" height="135" rx="12" fill="#fff" stroke="#141414" stroke-width="5"/><rect x="70" y="25" width="160" height="38" rx="12" fill="#e5322d" stroke="#141414" stroke-width="5"/><text x="150" y="135" font-family="Kanit" font-weight="800" font-size="62" text-anchor="middle">28</text></svg></div>
+        <div class="cap">วันประกาศงบ + จังหวะเข้า</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ฉาก 3 : ทีละขั้น (11–19 วิ) ===================== -->
+  <section class="scene" data-start="11" data-end="19">
+    <div class="card title sm" data-a="pop" data-t="0.1">ไม่ต้องคำนวณเองสักตัว<br><span class="red">ระบบทำให้ทีละขั้น</span></div>
+    <div class="card steps" data-a="up" data-t="0.4">
+      <div class="badge">ทำงานอัตโนมัติ</div>
+      <div class="row" data-a="on" data-t="1.2"><span class="n">1</span>ดึงกราฟราคาล่าสุด<span class="ok" data-a="pop" data-t="1.2">✓ เสร็จ</span></div>
+      <div class="row" data-a="on" data-t="2.6"><span class="n">2</span>คำนวณคะแนนเทคนิคัล<span class="ok" data-a="pop" data-t="2.6">✓ เสร็จ</span></div>
+      <div class="row" data-a="on" data-t="4.0"><span class="n">3</span>ติ๊กเกณฑ์ VI จากงบ<span class="ok" data-a="pop" data-t="4.0">✓ เสร็จ</span></div>
+      <div class="row" data-a="on" data-t="5.4"><span class="n">4</span>สรุปจังหวะเข้าซื้อ<span class="ok" data-a="pop" data-t="5.4">✓ เสร็จ</span></div>
+    </div>
+  </section>
+
+  <!-- ===================== ฉาก 4 : สรุปผล (19–25 วิ) ===================== -->
+  <section class="scene" data-start="19" data-end="25">
+    <div class="card title sm" data-a="pop" data-t="0.1">สรุปรวม<br><span class="red">VI + เทคนิคัล ในหน้าเดียว</span></div>
+    <div class="card scores" data-a="up" data-t="0.5">
+      <div class="score"><span class="lbl">คะแนนเทคนิคัล</span><span class="bar"><b style="background:var(--green)" data-a="grow" data-t="1.0" data-d="1.4" data-to="0.7"></b></span><span class="num"><span data-a="count" data-t="1.0" data-d="1.4" data-to="7"></span>/10</span></div>
+      <div class="score"><span class="lbl">คะแนน VI (งบ)</span><span class="bar"><b style="background:#2f7de1" data-a="grow" data-t="1.6" data-d="1.4" data-to="0.8"></b></span><span class="num"><span data-a="count" data-t="1.6" data-d="1.4" data-to="8"></span>/10</span></div>
+    </div>
+    <div class="card verdict" data-a="pop" data-t="3.4">
+      <div class="k">คำแนะนำรวม</div>
+      <div class="v">รอแท่งยืนยัน แล้วค่อยเข้า</div>
+    </div>
+    <div class="note" data-a="up" data-t="4.0">*ตัวเลขในคลิปเป็นข้อมูลตัวอย่าง ไม่ใช่คำแนะนำการลงทุน</div>
+  </section>
+
+  <!-- ===================== ฉาก 5 : ปิดท้าย CTA (25–30 วิ) ===================== -->
+  <section class="scene top" data-start="25" data-end="30">
+    <div class="card title" data-a="pop" data-t="0.1">ได้<span class="red">ทั้งหมดนี้</span></div>
+    <div class="card got" data-a="up" data-t="0.4">
+      <div data-a="left" data-t="0.7"><span class="tick"><svg width="30" height="30"><path d="M5 16 l7 7 l13 -16" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/></svg></span>กราฟ + EMA + แนวรับ</div>
+      <div data-a="left" data-t="1.0"><span class="tick"><svg width="30" height="30"><path d="M5 16 l7 7 l13 -16" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/></svg></span>คะแนนเทคนิคัลอัตโนมัติ</div>
+      <div data-a="left" data-t="1.3"><span class="tick"><svg width="30" height="30"><path d="M5 16 l7 7 l13 -16" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/></svg></span>เช็กลิสต์ VI จากงบจริง</div>
+      <div data-a="left" data-t="1.6"><span class="tick"><svg width="30" height="30"><path d="M5 16 l7 7 l13 -16" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/></svg></span>วันประกาศงบ & จังหวะเข้า</div>
+    </div>
+    <div class="floor" data-a="up" data-t="0.2"></div>
+    <div class="cta" data-a="pop" data-t="2.0"><span data-a="pulse" data-t="2.6">กดลิงก์ด้านล่างเพื่อลองใช้</span></div>
+    <svg class="arrow" width="80" height="90" viewBox="0 0 80 90" data-a="bounce" data-t="2.4"><path d="M25 5 h30 v40 h20 l-35 40 l-35 -40 h20z" fill="#ffd23f" stroke="#141414" stroke-width="6" stroke-linejoin="round"/></svg>
+  </section>
+</div>
+
+<div id="ctl"><button id="play">⏸</button><input id="scrub" type="range" min="0" max="30" step="0.01" value="0"><span id="tt">0.00s</span></div>
+
+<script>
+/* ============================================================
+   เครื่องยนต์แอนิเมชัน: ทุกอย่างคำนวณจาก "เวลา t" อย่างเดียว
+   -> seek(t) แล้วจะได้ภาพเดิมทุกครั้ง (จำเป็นสำหรับเรนเดอร์ทีละเฟรม)
+   ใส่ใน HTML: data-a="ชนิด" data-t="วินาทีนับจากต้นฉาก" data-d="ความยาว"
+   ชนิด: pop, up, left, wipe, on, count, grow, bounce, pulse
+   ============================================================ */
+const DURATION = 30;   // ความยาวคลิปรวม (วินาที) — ให้ตรงกับ data-end ของฉากสุดท้าย
+
+const clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const outCubic = p=>1-Math.pow(1-p,3);
+const outBack  = p=>{const c=1.9;return 1+(c+1)*Math.pow(p-1,3)+c*Math.pow(p-1,2);};
+
+/* --- วาดกราฟแท่งเทียนตัวอย่าง (ข้อมูลสุ่มแบบคงที่: ลงก่อนแล้วกลับตัวขึ้น) --- */
+(function drawCandles(){
+  const svg=document.getElementById('candles'); const NS='http://www.w3.org/2000/svg';
+  let s=7; const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647;};
+  const N=34, data=[]; let p=100;
+  for(let i=0;i<N;i++){
+    const drift = i<16 ? -1.4 : (i<20 ? 0.2 : 1.9);
+    const o=p, c=o+drift+(rnd()-0.5)*5;
+    data.push({o,c,h:Math.max(o,c)+rnd()*3,l:Math.min(o,c)-rnd()*3}); p=c;
+  }
+  const lo=Math.min(...data.map(d=>d.l))-3, hi=Math.max(...data.map(d=>d.h))+9;
+  const W=900,H=470, y=v=>H-(v-lo)/(hi-lo)*H, step=W/N;
+  const el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);svg.appendChild(e);return e;};
+  for(let g=1;g<5;g++) el('line',{x1:0,x2:W,y1:H*g/5,y2:H*g/5,stroke:'#e4e8ee','stroke-width':2});
+  let ema=data[0].c; const k=2/(9+1), pts=[];
+  data.forEach((d,i)=>{
+    const x=i*step+step/2, col=d.c>=d.o?'#1fae55':'#e5322d';
+    el('line',{x1:x,x2:x,y1:y(d.h),y2:y(d.l),stroke:'#141414','stroke-width':3});
+    el('rect',{x:x-step*0.32,width:step*0.64,y:y(Math.max(d.o,d.c)),height:Math.max(3,Math.abs(y(d.o)-y(d.c))),fill:col,stroke:'#141414','stroke-width':3,rx:2});
+    ema=d.c*k+ema*(1-k); pts.push(x+','+y(ema));
+  });
+  el('polyline',{points:pts.join(' '),fill:'none',stroke:'#f5a300','stroke-width':7,'stroke-linejoin':'round','stroke-linecap':'round'});
+})();
+
+const scenes=[...document.querySelectorAll('.scene')].map(sec=>({
+  el:sec, start:+sec.dataset.start, end:+sec.dataset.end,
+  items:[...sec.querySelectorAll('[data-a]')].map(e=>({e,a:e.dataset.a,t:+(e.dataset.t||0),d:+(e.dataset.d||0.5)}))
+}));
+
+function applyItem({e,a,t,d}, lt){
+  const raw=(lt-t)/d, p=clamp(raw);
+  switch(a){
+    case 'pop':   e.style.opacity=clamp(raw*4); e.style.transform=`scale(${raw<=0?0.4:0.4+0.6*outBack(p)})`; break;
+    case 'up':    e.style.opacity=clamp(raw*2); e.style.transform=`translateY(${(1-outCubic(p))*70}px)`; break;
+    case 'left':  e.style.opacity=clamp(raw*2); e.style.transform=`translateX(${(1-outCubic(p))*-80}px)`; break;
+    case 'wipe':  e.style.clipPath=`inset(0 ${(1-p)*100}% 0 0)`; break;
+    case 'on':    e.classList.toggle('on', raw>=0); e.style.transform=`scale(${raw>=0&&raw<1?1+0.05*Math.sin(p*Math.PI):1})`; break;
+    case 'count': e.textContent=Math.round(+e.dataset.to*outCubic(p)); break;
+    case 'grow':  e.style.transform=`scaleX(${(+e.dataset.to)*outCubic(p)})`; break;
+    case 'bounce':e.style.opacity=clamp(raw*4); e.style.transform=`translateY(${raw>0?Math.abs(Math.sin((lt-t)*Math.PI*1.6))*-22:0}px)`; break;
+    case 'pulse': e.style.display='inline-block'; e.style.transform=`scale(${raw>0?1+0.05*Math.sin((lt-t)*Math.PI*2):1})`; break;
+  }
+}
+
+function seek(t){
+  for(const sc of scenes){
+    const on = t>=sc.start && t<sc.end;
+    sc.el.style.display = on?'flex':'none';
+    if(!on) continue;
+    const lt=t-sc.start;
+    sc.el.style.opacity = sc.start===0 ? 1 : clamp(lt/0.2);   // ตัดฉากแบบเฟดสั้น ๆ
+    sc.items.forEach(it=>applyItem(it,lt));
+  }
+}
+window.seek=seek; window.DURATION=DURATION;
+
+/* --- โหมดพรีวิวในเบราว์เซอร์ (ไม่ใช้ตอนเรนเดอร์) --- */
+const isRender = new URLSearchParams(location.search).has('render');
+const stage=document.getElementById('stage');
+if(isRender){ document.body.classList.add('render'); seek(0); }
+else{
+  const fit=()=>{const sc=Math.min(innerWidth/1080,(innerHeight-44)/1350);stage.style.transform=`scale(${sc})`;stage.style.left=((innerWidth-1080*sc)/2)+'px';};
+  addEventListener('resize',fit); fit();
+  const scrub=document.getElementById('scrub'), tt=document.getElementById('tt'), btn=document.getElementById('play');
+  scrub.max=DURATION; let playing=true, t=0, last=performance.now();
+  btn.onclick=()=>{playing=!playing;btn.textContent=playing?'⏸':'▶';};
+  scrub.oninput=()=>{t=+scrub.value;};
+  (function loop(now){ if(playing){t=(t+(now-last)/1000)%DURATION;scrub.value=t;} last=now; tt.textContent=t.toFixed(2)+'s'; seek(t); requestAnimationFrame(loop);})(last);
+}
+</script>
+</body>
+</html>
