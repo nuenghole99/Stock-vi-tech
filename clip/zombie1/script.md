@@ -34,3 +34,9 @@
 | 86.5–90 | ติดตาม EP.2 ได้เลย! |
 
 > หมายเหตุ: "ค่าใช้จ่ายสำรอง 3–6 เดือน" เป็นหลักทั่วไปของเงินสำรองฉุกเฉิน ไม่ใช่คำแนะนำการลงทุนเฉพาะบุคคล
+
+## เสียงพากย์ (เวอร์ชัน "พากย์")
+- สร้างด้วย F5-TTS-THAI (VIZINTZOR/F5-TTS-THAI, CC-BY-4.0) บน F5-TTS
+- เสียงต้นแบบ: คลิปอาสาสมัครจาก Common Voice ภาษาไทย (ชุดข้อมูล Porameht/processed-voice-th-169k, CC-BY-SA-4.0) — ไฟล์ `vo/ref_male_commonvoice.wav`
+- เครดิตที่ควรใส่ในคำอธิบายคลิป: "Voice: F5-TTS-THAI (CC-BY-4.0), reference voice from Mozilla Common Voice"
+- ไฟล์ประโยค/เวลา: `lines.json` · สคริปต์ผสมเสียง: `mix_vo.py`

@@ -43,8 +43,8 @@ drone(67,79,[57,60,64],.05)
 drone(79,86.5,[40,46,52],.08); heart(79,86.5,90)
 drone(86.5,90,[45,52,57],.05)
 # --- sfx
-for k in [1,1.5,2,79.6,80.1,80.6]: knockS(k)
-add(noise(1.2,4,.9,'exp'),6.0)                  # stinger hit
+for k in [1.6,2.1,2.6,81.5,82,82.5]: knockS(k)
+add(noise(1.2,4,.9,'exp'),5.8)                  # stinger hit
 for s in [8,12,25,38,52,68,79,86.5]: add(noise(.5,30,.22),s-.25)
 for i,a in enumerate([26,28.5,30.5,33,35.5]): groan(a,1.6+.3*(i%2),70+i*9)
 for a in [56.5,57.4,60,62.5]: groan(a,1.4,95)
