@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="UTF-8">
+<style>
+@font-face{font-family:K;src:url(fonts/Kanit-SemiBold.ttf);font-weight:600}
+@font-face{font-family:K;src:url(fonts/Kanit-Bold.ttf);font-weight:700}
+@font-face{font-family:K;src:url(fonts/Kanit-ExtraBold.ttf);font-weight:800}
+html,body{margin:0;background:#000}
+canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W=1080,H=1920,FPS=30,DUR=60;
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const YEL='#ffd23f',RED='#ff3b47',GRN='#2ee67a',BLU='#3d8bff',TEAL='#14b8a6';
+
+// ---------- helpers ----------
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,k)=>a+(b-a)*k;
+const eo=k=>1-Math.pow(1-clamp(k),3);
+const eio=k=>{k=clamp(k);return k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2};
+const back=k=>{k=clamp(k);const c1=1.9,c3=c1+1;return 1+c3*Math.pow(k-1,3)+c1*Math.pow(k-1,2)};
+const prog=(t,a,d)=>clamp((t-a)/d);
+function font(sz,w=700){g.font=`${w} ${sz}px K`;}
+function rr(x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r);}
+function txt(s,x,y,sz,col,{w=700,align='center',max=0,stroke=0,sc='#000',base='middle'}={}){
+  font(sz,w);
+  if(max){while(g.measureText(s).width>max&&sz>10){sz-=2;font(sz,w);}}
+  g.textAlign=align;g.textBaseline=base;
+  if(stroke){g.lineJoin='round';g.lineWidth=stroke;g.strokeStyle=sc;g.strokeText(s,x,y);}
+  g.fillStyle=col;g.fillText(s,x,y);
+}
+function popScale(t,a){const k=prog(t,a,.35);return k<=0?0:back(k);}
+function withT(x,y,s,a,fn){if(s<=0.001||a<=0.001)return;g.save();g.translate(x,y);g.scale(s,s);g.globalAlpha*=clamp(a);fn();g.restore();}
+
+// pill label like "URGENT!"
+function label(t,a,x,y,s,bg,fg='#fff',sz=64,rot=0){
+  const sc=popScale(t,a); if(!sc)return;
+  withT(x,y,sc,1,()=>{g.rotate(rot);font(sz,800);const tw=g.measureText(s).width+sz*.9,th=sz*1.35;
+    g.shadowColor='rgba(0,0,0,.5)';g.shadowBlur=24;g.shadowOffsetY=10;
+    rr(-tw/2,-th/2,tw,th,th*.28);g.fillStyle=bg;g.fill();g.shadowColor='transparent';
+    g.lineWidth=5;g.strokeStyle='rgba(255,255,255,.85)';g.stroke();
+    txt(s,0,4,sz,fg,{w:800});});
+}
+
+// ---------- background ----------
+const rnd=(()=>{let s=7;return()=>{s=(s*16807)%2147483647;return s/2147483647}})();
+const bok=[...Array(38)].map(()=>({x:rnd()*W,y:300+rnd()*1000,r:4+rnd()*26,v:.2+rnd()*.8,ph:rnd()*6.28,c:rnd()<.5?'255,200,120':'140,180,255'}));
+function bg(t){
+  const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#0b0b10');gr.addColorStop(.35,'#1c1712');gr.addColorStop(.62,'#231b14');gr.addColorStop(1,'#07070a');
+  g.fillStyle=gr;g.fillRect(0,0,W,H);
+  g.strokeStyle='rgba(255,255,255,.045)';g.lineWidth=2;
+  for(let x=0;x<=W;x+=72){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}
+  for(let y=0;y<=H;y+=72){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  // spotlight
+  const sp=g.createRadialGradient(W/2,760,40,W/2,760,700);sp.addColorStop(0,'rgba(255,190,120,.16)');sp.addColorStop(1,'rgba(255,190,120,0)');
+  g.fillStyle=sp;g.fillRect(0,0,W,H);
+  for(const b of bok){const yy=b.y-((t*18*b.v)%400);const a=.15+.15*Math.sin(t*b.v*1.5+b.ph);
+    const rg=g.createRadialGradient(b.x,yy,0,b.x,yy,b.r);rg.addColorStop(0,`rgba(${b.c},${a})`);rg.addColorStop(1,`rgba(${b.c},0)`);
+    g.fillStyle=rg;g.beginPath();g.arc(b.x,yy,b.r,0,7);g.fill();}
+  // stage floor
+  const fy=1190;
+  const fl=g.createLinearGradient(0,fy-60,0,fy+260);fl.addColorStop(0,'#3a3640');fl.addColorStop(.5,'#2a2522');fl.addColorStop(1,'rgba(10,10,12,0)');
+  g.fillStyle=fl;g.beginPath();g.ellipse(W/2,fy+120,W*.95,200,0,Math.PI,0);g.lineTo(W*1.5,H);g.lineTo(-W*.5,H);g.fill();
+  g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=3;g.beginPath();g.ellipse(W/2,fy+130,W*.78,150,0,Math.PI*1.05,Math.PI*1.95);g.stroke();
+  // bottom fade
+  const bf=g.createLinearGradient(0,1330,0,1480);bf.addColorStop(0,'rgba(7,7,10,0)');bf.addColorStop(1,'rgba(7,7,10,1)');g.fillStyle=bf;g.fillRect(0,1330,W,H-1330);
+  const tf=g.createLinearGradient(0,0,0,420);tf.addColorStop(0,'rgba(7,7,10,1)');tf.addColorStop(.7,'rgba(7,7,10,.85)');tf.addColorStop(1,'rgba(7,7,10,0)');g.fillStyle=tf;g.fillRect(0,0,W,420);
+}
+
+// ---------- mascot "น้องเทรด": round head, cap, teal hoodie ----------
+function limb(x1,y1,x2,y2,w,col){g.strokeStyle=col;g.lineCap='round';g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();}
+function mascot(t,x,y,s,pose='idle',face='smile',enter=0){
+  const k=enter?eo(prog(t,enter,.45)):1; if(k<=0)return;
+  const bob=Math.sin(t*4)*4;
+  g.save();g.translate(x,y+(1-k)*120);g.scale(s,s);g.globalAlpha=k;
+  // shadow
+  g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.ellipse(0,10,110,22,0,0,7);g.fill();
+  const lc='#e9e6e0';
+  limb(-28,-170,-40,0,30,lc);limb(28,-170,40,0,30,lc);
+  g.fillStyle='#222';g.beginPath();g.ellipse(-44,2,30,14,0,0,7);g.ellipse(44,2,30,14,0,0,7);g.fill();
+  g.translate(0,bob);
+  // arms by pose
+  const sh=[-62,-330],sr=[62,-330];let L,R;
+  const wave=Math.sin(t*6)*12;
+  if(pose==='point'){L=[-90,-200];R=[200,-400+wave*.4];}
+  else if(pose==='up'){L=[-170,-520+wave];R=[170,-520-wave];}
+  else if(pose==='think'){L=[-90,-200];R=[20,-430];}
+  else if(pose==='shrug'){L=[-170,-330+wave*.3];R=[170,-330-wave*.3];}
+  else if(pose==='left'){L=[-210,-400+wave*.4];R=[90,-200];}
+  else {L=[-100,-190];R=[100,-190+wave*.3];}
+  limb(sh[0],sh[1],L[0],L[1],30,lc);limb(sr[0],sr[1],R[0],R[1],30,lc);
+  g.fillStyle=lc;g.beginPath();g.arc(L[0],L[1],22,0,7);g.arc(R[0],R[1],22,0,7);g.fill();
+  // torso (hoodie)
+  const tg=g.createLinearGradient(-80,0,80,0);tg.addColorStop(0,'#0e8f82');tg.addColorStop(.45,'#1cc7b4');tg.addColorStop(1,'#0a6f65');
+  g.fillStyle=tg;rr(-78,-360,156,210,48);g.fill();
+  // chart badge
+  g.fillStyle='#fff';rr(-34,-300,68,52,12);g.fill();
+  g.strokeStyle=GRN;g.lineWidth=7;g.lineJoin='round';g.beginPath();g.moveTo(-24,-262);g.lineTo(-8,-280);g.lineTo(6,-270);g.lineTo(24,-292);g.stroke();
+  // neck
+  g.fillStyle=lc;rr(-18,-385,36,34,10);g.fill();
+  // head
+  const hx=0,hy=-470;
+  const hg=g.createRadialGradient(hx-30,hy-40,10,hx,hy,100);hg.addColorStop(0,'#ffffff');hg.addColorStop(.7,'#efebe4');hg.addColorStop(1,'#c9c3b8');
+  g.fillStyle=hg;g.beginPath();g.arc(hx,hy,96,0,7);g.fill();
+  // cap
+  g.fillStyle='#f4b400';g.beginPath();g.arc(hx,hy-18,94,Math.PI*1.03,Math.PI*1.97);g.closePath();g.fill();
+  g.fillStyle='#d99a00';g.beginPath();g.ellipse(hx+70,hy-30,70,16,-.08,0,7);g.fill();
+  // eyes
+  const blink=(t%3.7)<.12?0.15:1;
+  g.fillStyle='#1a1a1a';g.beginPath();g.ellipse(hx-32,hy+10,15,22*blink,0,0,7);g.ellipse(hx+32,hy+10,15,22*blink,0,0,7);g.fill();
+  if(blink>.5){g.fillStyle='#fff';g.beginPath();g.arc(hx-27,hy+2,5,0,7);g.arc(hx+37,hy+2,5,0,7);g.fill();}
+  // brows for sad/think
+  g.strokeStyle='#1a1a1a';g.lineWidth=7;g.lineCap='round';
+  if(face==='sad'||face==='o'){g.beginPath();g.moveTo(hx-50,hy-26);g.lineTo(hx-18,hy-34);g.moveTo(hx+18,hy-34);g.lineTo(hx+50,hy-26);g.stroke();}
+  // mouth
+  g.lineWidth=7;
+  if(face==='smile'){g.beginPath();g.arc(hx,hy+40,26,.15*Math.PI,.85*Math.PI);g.stroke();}
+  else if(face==='o'){g.fillStyle='#1a1a1a';g.beginPath();g.ellipse(hx,hy+52,13,17,0,0,7);g.fill();}
+  else if(face==='sad'){g.beginPath();g.arc(hx,hy+70,24,1.18*Math.PI,1.82*Math.PI);g.stroke();}
+  // cheeks
+  g.fillStyle='rgba(255,120,120,.35)';g.beginPath();g.arc(hx-62,hy+36,14,0,7);g.arc(hx+62,hy+36,14,0,7);g.fill();
+  g.restore();
+}
+
+// ---------- widgets ----------
+function panel(x,y,w,h,a=1){g.save();g.globalAlpha*=a;g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=30;g.shadowOffsetY=14;
+  rr(x,y,w,h,22);g.fillStyle='#16171c';g.fill();g.shadowColor='transparent';g.lineWidth=4;g.strokeStyle='#33353d';g.stroke();g.restore();}
+function money(v){return Math.round(v).toLocaleString('en-US');}
+function arrow(x,y,len,up,col,w=46){ // vertical arrow
+  g.fillStyle=col;const d=up?-1:1;g.beginPath();
+  g.moveTo(x-w/2,y);g.lineTo(x+w/2,y);g.lineTo(x+w/2,y+d*(len-w));g.lineTo(x+w,y+d*(len-w));g.lineTo(x,y+d*len);g.lineTo(x-w,y+d*(len-w));g.lineTo(x-w/2,y+d*(len-w));g.closePath();g.fill();}
+
+// ---------- headings ----------
+const HEAD=[
+ [0,'หุ้นลง 50%','ขึ้นกลับ 50% ได้ทุนคืนไหม?'],
+ [6,'คำตอบคือ...','ไม่คืน!'],
+ [11,'สมมติซื้อหุ้น 100 บาท','ลง 50% เหลือ 50 บาท'],
+ [18,'ขึ้นกลับ 50% จากฐาน 50','ได้แค่ 75 บาท!'],
+ [24,'ทำไมถึงเป็นแบบนี้?','เพราะ % คิดจาก “ฐานใหม่”'],
+ [33,'ต้องขึ้นเท่าไหร่ถึงคืนทุน?','ลง 50% ต้องขึ้น 100%!'],
+ [44,'ภาวะนี้เรียกว่า','Asymmetry of Returns'],
+ [53,'บทเรียนสำคัญ','ตัดขาดทุนเร็ว รักษาเงินต้น'],
+];
+function headings(t){
+  let i=0;for(let j=0;j<HEAD.length;j++)if(t>=HEAD[j][0])i=j;
+  const [a,l1,l2]=HEAD[i];const k=eo(prog(t,a,.35));
+  g.save();g.globalAlpha=k;g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=18;
+  txt(l1,W/2,190+(1-k)*30,74,'#ffffff',{w:700,max:980,stroke:0});
+  txt(l2,W/2,292+(1-k)*30,80,YEL,{w:800,max:1000});
+  g.restore();
+}
+
+// ---------- subtitles ----------
+const SUB=[
+ [0.2,3,'หุ้น|ตกไป|*50%'],
+ [3,6,'ถ้า|ขึ้นกลับมา|*50%|ได้ทุนคืน|ไหม?'],
+ [6,11,'คำตอบคือ|*ไม่คืน|ครับ!'],
+ [11,14.5,'สมมติ|ซื้อหุ้น|*100 บาท'],
+ [14.5,18,'ลงไป|50%|เหลือ|*50 บาท'],
+ [18,21.5,'ขึ้นกลับ|50%|ของ 50|ได้แค่|*75 บาท'],
+ [21.5,24,'ยัง|*ขาดทุน|อยู่|25%'],
+ [24,28.5,'เพราะ|เปอร์เซ็นต์|คิดจาก|*ฐานใหม่'],
+ [28.5,33,'ขาลง|คิดจาก 100|แต่ขาขึ้น|คิดจาก|*แค่ 50'],
+ [33,38,'ลง 50%|ต้องขึ้น|*100%|ถึงจะคืนทุน'],
+ [38,44,'ยิ่งลงลึก|ยิ่ง|*กลับยาก|ลง 90%|ต้องขึ้น|*900%'],
+ [44,49,'ภาวะนี้|เรียกว่า|*Asymmetry of Returns'],
+ [49,53,'ความไม่สมมาตร|ของ|*กำไรกับขาดทุน'],
+ [53,57,'บทเรียนคือ|*ตัดขาดทุน|ให้เร็ว'],
+ [57,60,'รักษา|*เงินต้น|ไว้ก่อน|กดติดตามเลย!'],
+];
+function subs(t){
+  const s=SUB.find(r=>t>=r[0]&&t<r[1]);if(!s)return;
+  const parts=s[2].split('|');const span=(s[1]-s[0])*.75/parts.length;
+  font(64,700);const items=parts.map(p=>{const hi=p[0]==='*';const w=hi?p.slice(1):p;return{w,hi,wd:g.measureText(w).width}});
+  const gap=18;const tot=items.reduce((a,b)=>a+b.wd,0)+gap*(items.length-1);
+  // wrap if too wide
+  let lines=[[]],lw=[0];for(const it of items){const L=lines.length-1;if(lw[L]+it.wd>960&&lines[L].length){lines.push([]);lw.push(0);}lines[lines.length-1].push(it);lw[lines.length-1]+=it.wd+gap;}
+  let idx=0;lines.forEach((ln,li)=>{let x=W/2-(lw[li]-gap)/2;const y=1560+li*84-(lines.length-1)*42;
+    for(const it of ln){const at=s[0]+idx*span;const k=prog(t,at,.18);
+      if(k>0){const sc=lerp(1.25,1,eo(k));g.save();g.translate(x+it.wd/2,y);g.scale(sc,sc);g.globalAlpha=eo(k);
+        txt(it.w,0,0,64,it.hi?YEL:'#fff',{w:700,stroke:10,sc:'rgba(0,0,0,.9)'});g.restore();}
+      x+=it.wd+gap;idx++;}
+  });
+}
+
+// ---------- scenes ----------
+function stockCard(t,x,y,price,chg,a=1){
+  panel(x-210,y-130,420,260,a);
+  g.save();g.globalAlpha*=a;
+  txt('หุ้น ABC',x,y-82,40,'#9aa0ad',{w:600});
+  txt('฿'+money(price),x,y-8,96,'#fff',{w:800});
+  const col=chg<0?RED:chg>0?GRN:'#9aa0ad';
+  txt((chg>0?'+':'')+chg.toFixed(0)+'%',x,y+80,56,col,{w:800});
+  g.restore();
+}
+function scene1(t){ // 0-6
+  const a=1-prog(t,5.6,.4);
+  mascot(t,240,1180,.95,t<3?'idle':'think',t<3?'smile':'o',0.1);
+  const p=t<1?100:lerp(100,50,eio(prog(t,1,1.2)));
+  const up=t>3.2?lerp(50,75,eio(prog(t,3.4,1)))*0:0;
+  withT(0,0,1,a,()=>{
+    stockCard(t,700,760,p,(p-100),eo(prog(t,.2,.4)));
+    if(t>1.2&&t<3){arrow(700,930,eo(prog(t,1.2,.4))*180,false,RED);}
+    label(t,1.3,760,560,'-50%',RED,'#fff',72,-.08);
+    if(t>3){arrow(700,1110,eo(prog(t,3.1,.4))*180,true,GRN);label(t,3.3,860,1030,'+50%?',GRN,'#06210f',60,.08);}
+    if(t>4){const k=popScale(t,4.1);withT(420,560,k*(1+.05*Math.sin(t*8)),1,()=>txt('?',0,0,200,YEL,{w:800,stroke:12}));}
+  });
+}
+function scene2(t){ // 6-11
+  const a=eo(prog(t,6,.3))*(1-prog(t,10.6,.4));
+  withT(0,0,1,a,()=>{
+    mascot(t,320,1180,1.05,'shrug','sad');
+    label(t,6.4,700,700,'NOPE!',RED,'#fff',110,-.1);
+    label(t,7.4,740,900,'ไม่ได้ทุนคืน',YEL,'#1b1400',64,.05);
+  });
+}
+function bars(t,x0,base,vals,labels,cols){ // simple value bars
+  vals.forEach((v,i)=>{const x=x0+i*230;const h=v*6;
+    const gr=g.createLinearGradient(0,base-h,0,base);gr.addColorStop(0,cols[i]);gr.addColorStop(1,'rgba(0,0,0,.35)');
+    g.fillStyle=gr;rr(x-80,base-h,160,h,16);g.fill();
+    if(v>1){txt('฿'+money(v),x,base-h-40,54,'#fff',{w:800,stroke:8,sc:'rgba(0,0,0,.8)'});}
+    txt(labels[i],x,base+44,38,'#c9cbd3',{w:600});
+  });
+}
+function scene3(t){ // 11-24
+  const a=eo(prog(t,11,.3))*(1-prog(t,23.6,.4));
+  withT(0,0,1,a,()=>{
+    mascot(t,150,1190,.75,t<18?'point':'shrug',t<21.5?'smile':'sad');
+    const base=1140;
+    const v1=100*eo(prog(t,11.3,.6));
+    const v2=t<14.5?0:lerp(100,50,eio(prog(t,14.6,1)));
+    const v3=t<18?0:lerp(50,75,eio(prog(t,18.2,1.2)));
+    const vals=[v1,v2,v3];
+    bars(t,460,base,vals,['เริ่มต้น',t>=14.5?'ลง 50%':'',t>=18?'ขึ้น 50%':''],[BLU,RED,GRN]);
+    // dashed line at 100
+    if(t>18.5){g.save();g.globalAlpha*=eo(prog(t,18.5,.5));g.setLineDash([20,16]);g.strokeStyle=YEL;g.lineWidth=5;
+      g.beginPath();g.moveTo(360,base-600);g.lineTo(1040,base-600);g.stroke();g.restore();
+      txt('ทุน 100',985,base-630,34,YEL,{w:700});}
+    if(t>15.2)label(t,15.4,690,base-170,'-50 บาท',RED,'#fff',44,-.06);
+    if(t>19.2)label(t,19.4,920,base-560,'+25 บาท',GRN,'#06210f',44,.06);
+    if(t>21.5)label(t,21.7,640,1265,'STILL -25%',RED,'#fff',80,-.04);
+  });
+}
+function scene4(t){ // 24-33
+  const a=eo(prog(t,24,.3))*(1-prog(t,32.6,.4));
+  withT(0,0,1,a,()=>{
+    mascot(t,540,1210,.62,t<28.5?'think':'up',t<28.5?'o':'smile');
+    const card=(cx,cy,at,top,mid,bot,col)=>{const k=popScale(t,at);withT(cx,cy,k,1,()=>{
+      panel(-230,-190,460,380);txt(top,0,-110,44,'#c9cbd3',{w:600});
+      txt(mid,0,-10,92,col,{w:800});txt(bot,0,95,46,'#fff',{w:700});});};
+    card(280,640,24.4,'ขาลง: ฐาน 100','50%','= 50 บาท',RED);
+    card(800,640,25.4,'ขาขึ้น: ฐาน 50','50%','= 25 บาท',GRN);
+    if(t>28.5){const k=popScale(t,28.7);withT(540,640,k,1,()=>txt('≠',0,0,150,YEL,{w:800,stroke:12}));}
+    label(t,29.5,540,1265,'BASE CHANGED!',YEL,'#1b1400',66,-.05);
+  });
+}
+const TAB=[[10,11.1],[25,33.3],[50,100],[75,300],[90,900]];
+function scene5(t){ // 33-44
+  const a=eo(prog(t,33,.3))*(1-prog(t,43.6,.4));
+  withT(0,0,1,a,()=>{
+    panel(60,430,960,720);
+    txt('ขาดทุน',230,500,40,RED,{w:700});txt('ต้องกำไรกลับ',690,500,40,GRN,{w:700});
+    TAB.forEach(([d,u],i)=>{const at=33.4+i*(i<2?.7:1.1);const k=eo(prog(t,at,.5));if(k<=0)return;
+      const y=600+i*118;const hi=d===50||d===90;
+      g.save();g.globalAlpha*=k;
+      if(hi&&t>at+.4){rr(80,y-50,920,100,18);g.fillStyle='rgba(255,210,63,.12)';g.fill();}
+      txt('-'+d+'%',230,y,58,'#fff',{w:800});
+      const maxW=440,bw=Math.max(40,maxW*Math.log10(1+u)/Math.log10(901))*eo(prog(t,at+.1,.7));
+      const gr=g.createLinearGradient(400,0,400+bw,0);gr.addColorStop(0,'#14915a');gr.addColorStop(1,GRN);
+      g.fillStyle=gr;rr(400,y-28,bw,56,14);g.fill();
+      txt('+'+(u%1?u.toFixed(1):u)+'%',400+bw+16,y,50,hi?YEL:'#fff',{w:800,align:'left',stroke:8,sc:'#16171c'});
+      g.restore();});
+    label(t,36,820,1230,'+100%!',GRN,'#06210f',72,.06);
+    if(t>40)label(t,40.3,300,1240,'ลง 90% → ต้อง +900%',RED,'#fff',48,-.04);
+  });
+}
+function scene6(t){ // 44-53
+  const a=eo(prog(t,44,.3))*(1-prog(t,52.6,.4));
+  withT(0,0,1,a,()=>{
+    mascot(t,200,1170,.75,'point','smile');
+    // asymmetric arrows
+    const k1=eo(prog(t,44.5,.6)),k2=eo(prog(t,45.3,.9));
+    arrow(560,560,k1*260,false,RED,60);txt('-50%',560,880,58,RED,{w:800});
+    arrow(860,1060,k2*520,true,GRN,60);txt('+100%',860,1110,58,GRN,{w:800});
+    if(t>46.3){const k=popScale(t,46.4);withT(710,700,k,1,()=>txt('≠',0,0,140,YEL,{w:800,stroke:12}));}
+    // name card
+    const kc=popScale(t,48.6);withT(540,1250,kc,1,()=>{panel(-360,-62,720,124);
+      txt('ความไม่สมมาตรของกำไร-ขาดทุน',0,-4,44,'#fff',{w:700,max:620});});
+    if(t>50.3){const k=eo(prog(t,50.3,.5));g.save();g.globalAlpha*=k;
+      txt('ราคาเหวี่ยงขึ้นลงบ่อย ๆ → เรียกว่า “Volatility Drag”',W/2,1360,38,'#c9cbd3',{w:600,max:1000});g.restore();}
+  });
+}
+function scene7(t){ // 53-60
+  const a=eo(prog(t,53,.3));
+  withT(0,0,1,a,()=>{
+    mascot(t,300,1190,.95,t<57?'up':'point','smile');
+    // shield
+    const k=popScale(t,53.4);withT(760,700,k,1,()=>{
+      g.fillStyle=TEAL;g.beginPath();g.moveTo(0,-170);g.quadraticCurveTo(140,-120,150,-110);g.quadraticCurveTo(150,90,0,180);g.quadraticCurveTo(-150,90,-150,-110);g.quadraticCurveTo(-140,-120,0,-170);g.fill();
+      g.lineWidth=10;g.strokeStyle='#fff';g.stroke();txt('฿',0,10,170,'#fff',{w:800});});
+    label(t,54.2,700,960,'CUT LOSS EARLY ✓',GRN,'#06210f',62,-.04);
+    if(t>57){const kk=popScale(t,57.2);withT(540,1250,kk*(1+.04*Math.sin(t*9)),1,()=>{
+      g.shadowColor='rgba(255,59,71,.7)';g.shadowBlur=40;rr(-260,-62,520,124,62);g.fillStyle=RED;g.fill();g.shadowColor='transparent';
+      txt('กดติดตาม 🔔',0,4,58,'#fff',{w:800});});}
+  });
+}
+
+function render(t){
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.setLineDash([]);
+  bg(t);
+  if(t<6)scene1(t);
+  if(t>=6&&t<11)scene2(t);
+  if(t>=11&&t<24)scene3(t);
+  if(t>=24&&t<33)scene4(t);
+  if(t>=33&&t<44)scene5(t);
+  if(t>=44&&t<53)scene6(t);
+  if(t>=53)scene7(t);
+  headings(t);
+  subs(t);
+  // progress bar
+  g.fillStyle='rgba(255,255,255,.12)';g.fillRect(0,H-10,W,10);g.fillStyle=YEL;g.fillRect(0,H-10,W*t/DUR,10);
+  // corner tag
+  txt('หุ้นเข้าใจง่าย ใน 1 นาที',W/2,1830,34,'rgba(255,255,255,.55)',{w:600});
+  // white flash on scene change
+  for(const c of [6,11,24,33,44,53]){const d=t-c;if(d>=0&&d<.15){g.fillStyle=`rgba(255,255,255,${.25*(1-d/.15)})`;g.fillRect(0,0,W,H);}}
+}
+window.render=render;
+window.ready=Promise.all([document.fonts.load('600 40px K'),document.fonts.load('700 40px K'),document.fonts.load('800 40px K')]).then(()=>{render(0);return true;});
+</script></body></html>
